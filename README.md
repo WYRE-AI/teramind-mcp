@@ -30,7 +30,7 @@ Teramind's API is **per-customer-instance** (cloud or on-premise/private-cloud) 
 
 `MCP_TRANSPORT=http` refuses to start unless `CONDUIT_S2S_SECRET` is a real secret. Empty values and known placeholders are rejected, including `changeme`, `placeholder`, `your-s2s-secret`, `secret`, `password`, `test`, and any value that is only an unresolved `${...}` template. The process logs an error and exits non-zero. It never prints the secret.
 
-`MCP_ALLOW_INSECURE_DEV=1` is the local-only escape hatch for a genuinely empty secret — a known placeholder still refuses to start, even with this flag set. The process logs a warning, does not check `X-Gateway-S2S`, and listens on `127.0.0.1` only. Any `MCP_HTTP_HOST` other than `127.0.0.1` (for example `0.0.0.0`, or the loopback aliases `localhost` and `::1`) is ignored in that mode, and the override is logged.
+`MCP_ALLOW_INSECURE_DEV=1` is the local-only escape hatch for a missing or blank secret — a known placeholder or otherwise unusable secret still refuses to start, even with this flag set. The process logs a warning, does not check `X-Gateway-S2S`, and listens on `127.0.0.1` only. Any `MCP_HTTP_HOST` other than `127.0.0.1` (for example `0.0.0.0`, or the loopback aliases `localhost` and `::1`) is ignored in that mode, and the override is logged.
 
 Without a usable secret the bind address defaults to `127.0.0.1`. A configured secret honors `MCP_HTTP_HOST` (default `0.0.0.0` when that variable is unset, which is what the container image sets). Publish the host port on loopback unless a proxy sits in front.
 

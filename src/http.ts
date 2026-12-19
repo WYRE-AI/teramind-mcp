@@ -17,7 +17,7 @@ import {
  * now refuses to listen unless the secret is set and is not a known
  * placeholder or unresolved `${...}` template -- a placeholder always
  * refuses to start, even with MCP_ALLOW_INSECURE_DEV=1. That flag only
- * bypasses a genuinely empty secret: it logs a warning, does not enforce
+ * bypasses a missing or blank secret: it logs a warning, does not enforce
  * S2S, and binds 127.0.0.1 only. A wider MCP_HTTP_HOST is ignored in that
  * mode.
  *
@@ -55,7 +55,7 @@ function headerValue(value: string | string[] | undefined): string | undefined {
  * Fail closed. Read at HTTP startup, not module load, so tests can set the
  * env first. A known placeholder or unresolved template always refuses to
  * start, even with MCP_ALLOW_INSECURE_DEV=1 -- that flag only bypasses a
- * genuinely empty secret, and the bypass does not check X-Gateway-S2S. The
+ * missing or blank secret, and it does not check X-Gateway-S2S. The
  * secret value is never logged.
  */
 function resolveS2sSecret(env: NodeJS.ProcessEnv = process.env): { secret: string; insecureDev: boolean } {

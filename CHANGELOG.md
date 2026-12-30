@@ -8,6 +8,7 @@ Per-version release notes for tagged releases are published on the [GitHub Relea
 
 ### Security
 
+- Node HTTP now requires a real `CONDUIT_S2S_SECRET` and rejects unknown `AUTH_MODE` values. For local development with an empty secret, `MCP_ALLOW_INSECURE_DEV=1` restricts HTTP to `127.0.0.1`.
 - Bump vite to 7.3.8 (via vitest ^3.2.4) to fix CVE-2026-140097 / GHSA-p4f5-76q4-ffq7 in the dev server (WYREAI-2194).
 
 ### Changed

@@ -57,7 +57,7 @@ describe('countToolInputElements', () => {
   });
 });
 
-const S2S_SECRET = 'limits-test-secret-91ac';
+const S2S_SECRET = 'limits-test-secret-91ac2fa3b4567890';
 const servers: Server[] = [];
 
 function s2s(): string {

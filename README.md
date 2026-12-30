@@ -4,6 +4,26 @@ MCP server for [Teramind](https://teramind.co/)'s insider-threat/employee-monito
 
 **This connector is PII-dense by construction** (insider-threat/employee-monitoring product) and requires security review before merge - see [Scope](#scope) and [Credential scope](#credential-scope-read-this-before-connecting-a-real-account) below.
 
+## Deployment models
+
+### Behind Conduit (supported)
+
+Conduit runs teramind-mcp as a container sidecar and calls it through the Conduit gateway. The gateway signs every `/mcp` request with `X-Gateway-S2S`. Behind Conduit, CONDUIT_S2S_SECRET is the per-vendor key Conduit issues, not a shared master secret. This is the supported production path.
+
+### Self-hosted Node container (supported, with S2S)
+
+Set `MCP_TRANSPORT=http`, provide `CONDUIT_S2S_SECRET`, and choose `AUTH_MODE=env` or `AUTH_MODE=gateway`. Every `/mcp` request must carry a valid `X-Gateway-S2S` header signed with `CONDUIT_S2S_SECRET`. A missing or invalid header returns 401. Use `/health` for a health check (no credentials required).
+
+The HTTP server refuses to start if the secret is missing, empty, a known placeholder, or shorter than 32 characters after trimming. For local development only, `MCP_ALLOW_INSECURE_DEV=1` allows an empty or unset secret and forces the listener to `127.0.0.1` regardless of `MCP_HTTP_HOST`.
+
+### Self-hosted Cloudflare Worker
+
+Not supported. This repo does not ship a Cloudflare Workers entry.
+
+### Durable Objects
+
+This repo does not ship a Durable Object entry.
+
 ## Authentication
 
 Teramind authenticates with a JWT **Access Token**, self-generated per-account in the Teramind dashboard (User menu -> Access Tokens), sent as the `x-access-token` header. There is no OAuth flow.
@@ -17,8 +37,9 @@ Teramind's API is **per-customer-instance** (cloud or on-premise/private-cloud) 
 | `TERAMIND_ACCESS_TOKEN` | JWT access token issued by the Teramind dashboard's Access Tokens menu. |
 | `TERAMIND_INSTANCE_URL` | The customer's Teramind instance base URL, e.g. `https://yourcompany.teramind.co`. |
 | `MCP_TRANSPORT` | `stdio` (default) or `http`. |
-| `AUTH_MODE` | `env` (default, reads the vars above) or `gateway` (credentials arrive per-request via `X-Teramind-Access-Token` / `X-Teramind-Instance-Url`, injected by the Conduit gateway). |
-| `CONDUIT_S2S_SECRET` | When set, the HTTP transport requires a valid `X-Gateway-S2S` header (Conduit sidecar auth) on every `/mcp` request. |
+| `AUTH_MODE` | `env` (default, reads the vars above) or `gateway` (credentials arrive per-request via `X-Teramind-Access-Token` / `X-Teramind-Instance-Url`, injected by the Conduit gateway). Unset or empty selects `env`. Other values prevent HTTP startup. |
+| `CONDUIT_S2S_SECRET` | Required for HTTP signing checks in both auth modes. Must be at least 32 characters after trimming. Unused by stdio. |
+| `MCP_ALLOW_INSECURE_DEV` | Set to `1` only for local development without a secret. A real secret still requires signed requests. Placeholders are always rejected. |
 | `LOG_LEVEL` | `debug` \| `info` (default) \| `warn` \| `error`. |
 
 ## Tools
@@ -127,7 +148,7 @@ They can be added as a follow-up if there's demand, after a deliberate scope dec
 
 ## Request limits
 
-- HTTP request bodies are capped at 256 KiB (262144 bytes). After the `X-Gateway-S2S` check passes, a `Content-Length` above the cap returns 413 with a JSON-RPC error; bodies without `Content-Length` are capped by the MCP SDK transport. Unauthenticated requests still get 401 first.
+- HTTP request bodies are capped at 256 KiB (262144 bytes). After the `X-Gateway-S2S` check passes, a `Content-Length` above the cap returns 413 with a JSON-RPC error; bodies without `Content-Length` are capped by the MCP SDK transport. Requests that fail the S2S check get 401 first.
 - `tools/call` arguments are capped at 10,000 elements (every array item and object key at any depth). Larger inputs return an `isError` tool result and are never dispatched.
 
 These limits address CVE-2026-111768 / GHSA-46jr-4wx8-v453 (memory exhaustion during validation) and GHSA-f897-62hf-6gxq (no request body / batch cap).
@@ -143,9 +164,11 @@ npm run lint   # tsc --noEmit
 
 ## Docker
 
+Export `CONDUIT_S2S_SECRET` in your shell before starting the container. Configure the signing client with the same key.
+
 ```bash
 docker build -t teramind-mcp .
-docker run -p 8080:8080 -e TERAMIND_ACCESS_TOKEN=... -e TERAMIND_INSTANCE_URL=https://yourcompany.teramind.co teramind-mcp
+docker run -p 8080:8080 -e AUTH_MODE=env -e CONDUIT_S2S_SECRET -e TERAMIND_ACCESS_TOKEN=... -e TERAMIND_INSTANCE_URL=https://yourcompany.teramind.co teramind-mcp
 ```
 
 ## Verifying the image
